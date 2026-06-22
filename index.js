@@ -1,43 +1,57 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
-const { GoogleGenAI } = require('@google/genai');
 const qrcode = require('qrcode-terminal');
 
-// تفعيل ذكاء جيميناي بمفتاح الـ API بتاعك
-// الكود هيقرأ المفتاح تلقائياً من إعدادات السيرفر للأمان
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+// 🌟 التعديل هنا: دالة لإرسال الرسائل لـ OpenRouter واستخدام موديل جيميناي المجاني
+async function getAIResponse(userText) {
+    try {
+        // السيرفر هيقرا المفتاح من إعدادات الـ Secrets للأمان
+        const apiKey = process.env.OPENROUTER_API_KEY; 
+        
+        const response = await fetch("https://openrouter.ai", {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${apiKey}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                "model": "google/gemini-2.5-flash:free", // النسخة المجانية المستقرة لـ Gemini 2.5
+                "messages": [
+                    { "role": "user", "content": userText }
+                ]
+            })
+        });
+        
+        const data = await response.json();
+        return data.choices[0].message.content;
+    } catch (error) {
+        console.error("OpenRouter Error:", error);
+        return "عذراً، حدث خطأ في معالجة الرد.";
+    }
+}
 
 async function startBot() {
-    // حفظ جلسة تسجيل الدخول عشان ما تمسحش الـ QR كل شوية
     const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys');
     
     const sock = makeWASocket({
         auth: state,
-        printQRInTerminal: true // هيطبع الـ QR في شاشة السيرفر
+        printQRInTerminal: true
     });
 
     sock.ev.on('creds.update', saveCreds);
 
-    // استقبال الرسائل الجديدة
     sock.ev.on('messages.upsert', async (m) => {
         const msg = m.messages[0];
-        if (!msg.message || msg.key.fromMe) return; // تجاهل رسائل البوت نفسه
+        if (!msg.message || msg.key.fromMe) return;
 
         const from = msg.key.remoteJid;
         const text = msg.message.conversation || msg.message.extendedTextMessage?.text;
 
         if (text) {
-            try {
-                // إرسال الرسالة لـ Gemini 2.5 والحصول على الرد الخام
-                const response = await ai.models.generateContent({
-                    model: 'gemini-2.5-flash',
-                    contents: text,
-                });
-
-                // إرسال الرد مباشرة للعميل على الواتساب دون الحاجة لحفظ رقمه
-                await sock.sendMessage(from, { text: response.text });
-            } catch (error) {
-                console.error("Gemini Error:", error);
-            }
+            // سحب الرد من الذكاء الاصطناعي
+            const aiReply = await getAIResponse(text);
+            
+            // إرسال الرد للعميل علطول
+            await sock.sendMessage(from, { text: aiReply });
         }
     });
 
@@ -45,9 +59,9 @@ async function startBot() {
         const { connection, lastDisconnect } = update;
         if (connection === 'close') {
             const shouldReconnect = lastDisconnect.error?.output?.statusCode !== DisconnectReason.loggedOut;
-            if (shouldReconnect) startBot(); // إعادة الاتصال تلقائياً لو السيرفر فصل
+            if (shouldReconnect) startBot();
         } else if (connection === 'open') {
-            console.log('🟢 البوت اشتغل تمام ومتصل بالواتساب حالياً!');
+            console.log('🟢 البوت شغال تمام عبر OpenRouter ومستقر!');
         }
     });
 }
