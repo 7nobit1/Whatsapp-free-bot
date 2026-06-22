@@ -1,0 +1,14 @@
+{
+  "name": "whatsapp-free-bot",
+  "version": "1.0.0",
+  "description": "Free WhatsApp Gemini Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9",
+    "@google/genai": "^0.1.1",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
